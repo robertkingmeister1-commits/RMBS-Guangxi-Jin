@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>美国 RMBS 市场监测仪表盘 | US RMBS Analytics</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+                    },
+                    colors: {
+                        terminal: {
+                            bg: '#0B1120',
+                            card: '#111827',
+                            border: '#1F2937',
+                            hover: '#1E293B',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 自定义滚动条与滑块样式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0B1120;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #374151;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4B5563;
+        }
+
+        /* 范围滑块定制 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #1F2937;
+            height: 6px;
+            border-radius: 9999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #38BDF8;
+            border: 2px solid #0B1120;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        .tab-panel {
+            display: none;
+            animation: fadeIn 0.25s ease-out;
+        }
+        .tab-panel.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-[#0B1120] text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
+
+    <!-- 顶部导航栏 -->
+    <header class="sticky top-0 z-40 bg-[#0B1120]/95 backdrop-blur-md border-b border-[#1F2937]">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
+            <!-- 标题与基准日行 -->
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3.5 gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                            美国 RMBS 市场监测仪表盘
+                            <span class="hidden sm:inline-block text-xs font-mono font-medium text-sky-400 bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 rounded-md">US RMBS Analytics</span>
+                        </h1>
+                        <p class="text-xs text-slate-400 mt-0.5">机构级住宅抵押贷款支持证券 (Agency UMBS / Non-Agency PLS) 量化追踪终端</p>
+                    </div>
+                </div>
+
+                <!-- 数据基准徽章 -->
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111827] border border-[#1F2937] text-slate-300 font-mono">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span>基准日: <strong class="text-white">2026-12-24</strong></span>
+                    </div>
+                    <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111827] border border-[#1F2937] text-slate-400">
+                        <span>来源: Freddie Mac / MND / MBA / Urban Institute</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4 个主要功能切换标签页 -->
+            <nav class="flex items-center gap-1 overflow-x-auto pb-0 -mb-px no-scrollbar" aria-label="Tabs">
+                <button data-tab="overview" class="tab-btn active whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 border-sky-400 text-sky-400 transition-colors flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                    <span>1. 市场总览 <span class="text-xs opacity-70 font-normal ml-0.5 hidden sm:inline">(Overview)</span></span>
+                </button>
+                <button data-tab="coupon" class="tab-btn whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-600 transition-colors flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                    <span>2. TBA 票息栈与发行结构 <span class="text-xs opacity-70 font-normal ml-0.5 hidden sm:inline">(Coupon Stack)</span></span>
+                </button>
+                <button data-tab="prepayment" class="tab-btn whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-600 transition-colors flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                    <span>3. 提前还款与信用风险 <span class="text-xs opacity-70 font-normal ml-0.5 hidden sm:inline">(Prepayment &amp; Credit)</span></span>
+                </button>
+                <button data-tab="simulator" class="tab-btn whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-600 transition-colors flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    <span>4. 利率情景压力测试 <span class="text-xs opacity-70 font-normal ml-0.5 hidden sm:inline">(Rate Shock Simulator)</span></span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ========================================================= -->
+        <!-- TAB 1: 市场总览 (Overview)                                -->
+        <!-- ========================================================= -->
+        <section id="tab-overview" class="tab-panel active space-y-6">
+            <!-- 顶部 5 个核心 KPI 卡片 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <!-- KPI 1 -->
+                <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4 hover:border-slate-700 transition-colors">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                        <span>30Y 固定按揭利率 (PMMS)</span>
+                        <span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 font-mono text-[11px]">高利率</span>
+                    </div>
+                    <div class="text-2xl sm:text-3xl font-bold font-mono text-white tracking-tight">7.21%</div>
+                    <div class="mt-2 flex flex-wrap items-center gap-2 text-xs font-mono">
+                        <span class="text-rose-400">周 +6 bps</span>
+                        <span class="text-slate-600">|</span>
+                        <span class="text-rose-400">同比 +103 bps</span>
+                    </div>
+                </div>
+
+                <!-- KPI 2 -->
+                <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4 hover:border-slate-700 transition-colors">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                        <span>10年期美债收益率 (10Y UST)</span>
+                        <span class="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 font-mono text-[11px]">破5%</span>
+                    </div>
+                    <div class="text-2xl sm:text-3xl font-bold font-mono text-white tracking-tight">5.027%</div>
+                    <div class="mt-2 flex flex-wrap items-center gap-2 text-xs font-mono">
+                        <span class="text-rose-400">日 +1.2 bps</span>
+                        <span class="text-slate-600">|</span>
+                        <span class="text-slate-400">2Y: 4.853%</span>
+                    </div>
+                </div>
+
+                <!-- KPI 3 -->
+                <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4 hover:border-slate-700 transition-colors">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                        <span>30Y房贷 - 10Y美债利差</span>
+                        <span class="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 font-mono text-[11px]">偏高</span>
+                    </div>
+                    <div class="text-2xl sm:text-3xl font-bold font-mono text-amber-400 tracking-tight">218 <span class="text-base font-normal text-slate-400">bps</span></div>
+                    <div class="mt-2 text-xs text-slate-400">
+                        历史常态均值 <span class="font-mono text-slate-300">~170 bps</span>，溢价显著
+                    </div>
+                </div>
+
+                <!-- KPI 4 -->
+                <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4 hover:border-slate-700 transition-colors">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                        <span>Agency MBS 当期票息利差</span>
+                        <span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400 font-mono text-[11px]">CC Spread</span>
+                    </div>
+                    <div class="text-2xl sm:text-3xl font-bold font-mono text-sky-400 tracking-tight">+125 <span class="text-base font-normal text-slate-400">bps</span></div>
+                    <div class="mt-2 text-xs text-slate-400">
+                        利率波动率 (MOVE) 推升期权成本
+                    </div>
+                </div>
+
+                <!-- KPI 5 -->
+                <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4 hover:border-slate-700 transition-colors">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                        <span>住宅按揭总体拖欠率</span>
+                        <span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 font-mono text-[11px]">MBA Q3 26</span>
+                    </div>
+                    <div class="text-2xl sm:text-3xl font-bold font-mono text-white tracking-tight">4.42%</div>
+                    <div class="mt-2 flex flex-wrap items-center gap-2 text-xs font-mono">
+                        <span class="text-amber-400">环比 +5 bps</span>
+                        <span class="text-slate-600">|</span>
+                        <span class="text-rose-400">同比 +43 bps</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 图表 A & 图表 B -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                <!-- 图表 A: 2026年 30Y房贷、10Y美债及利差走势 -->
+                <div class="xl:col-span-7 bg-[#111827] border border-[#1F2937] rounded-xl p-5 flex flex-col">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h2 class="text-base font-semibold text-white">2026年 30Y 固定房贷利率、10Y 美债与利差走势</h2>
+                            <p class="text-xs text-slate-400 mt-0.5">左轴：收益率/利率 (%) | 右轴：30Y-10Y 利差 (bps)</p>
+                        </div>
+                        <div class="inline-flex rounded-lg bg-[#0B1120] p-1 border border-[#1F2937] self-start">
+                            <button id="btn-range-6m" class="range-btn px-3 py-1 text-xs font-mono rounded-md text-slate-400 hover:text-white transition-colors">6M</button>
+                            <button id="btn-range-1y" class="range-btn px-3 py-1 text-xs font-mono rounded-md bg-sky-500/20 text-sky-400 border border-sky-500/30 transition-colors">1Y (2026)</button>
+                        </div>
+                    </div>
+                    <div class="relative w-full h-[320px] sm:h-[360px]">
+                        <canvas id="chart-rates-spread"></canvas>
+                    </div>
+                </div>
+
+                <!-- 图表 B: 美债曲线与房贷品种利率对比 -->
+                <div class="xl:col-span-5 bg-[#111827] border border-[#1F2937] rounded-xl p-5 flex flex-col">
+                    <div class="mb-4">
+                        <h2 class="text-base font-semibold text-white">2026-12-24 美债收益率曲线 vs 各房贷品种利率</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">基准利率期限结构与 MND/机构房贷报价横向对比 (%)</p>
+                    </div>
+                    <div class="relative w-full h-[320px] sm:h-[360px]">
+                        <canvas id="chart-curve-products"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 2: TBA 票息栈与发行结构 (Coupon Stack)                  -->
+        <!-- ========================================================= -->
+        <section id="tab-coupon" class="tab-panel space-y-6">
+            <!-- 上半部分：TBA 票息报价表 + 右侧动态风险解读 -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                <!-- 左侧：UMBS 30YR TBA 票息报价表 -->
+                <div class="xl:col-span-8 bg-[#111827] border border-[#1F2937] rounded-xl overflow-hidden flex flex-col">
+                    <div class="p-5 border-b border-[#1F2937] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-semibold text-white">UMBS 30YR TBA 票息栈报价与风险指标 (2026-12-24)</h2>
+                            <p class="text-xs text-slate-400 mt-0.5">点击任意票息行，右侧实时查看该档票息的久期、凸性与提前还款深度解读</p>
+                        </div>
+                        <span class="text-xs font-mono text-sky-400 bg-sky-500/10 border border-sky-500/20 px-2.5 py-1 rounded-md self-start sm:self-auto">价格单位: 32nds (ticks)</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-[#0B1120]/60 text-[11px] uppercase tracking-wider text-slate-400 border-b border-[#1F2937]">
+                                    <th class="py-3 px-4 font-semibold">票息 (Coupon)</th>
+                                    <th class="py-3 px-4 font-semibold text-right">TBA 报价</th>
+                                    <th class="py-3 px-4 font-semibold text-right">日变动</th>
+                                    <th class="py-3 px-4 font-semibold text-right">估算 OAS</th>
+                                    <th class="py-3 px-4 font-semibold text-right">有效久期</th>
+                                    <th class="py-3 px-4 font-semibold text-right">凸性 (Conv.)</th>
+                                    <th class="py-3 px-4 font-semibold text-right">估算 1M CPR</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tba-table-body" class="divide-y divide-[#1F2937] text-sm font-mono">
+                                <!-- JS 动态渲染 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 右侧：选中票息风险特征解读卡片 -->
+                <div class="xl:col-span-4 bg-[#111827] border border-[#1F2937] rounded-xl p-5 flex flex-col justify-between" id="coupon-detail-card">
+                    <!-- JS 动态渲染 -->
+                </div>
+            </div>
+
+            <!-- 下半部分：发行与存量结构图 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Agency MBS 存量结构 -->
+                <div class="lg:col-span-7 bg-[#111827] border border-[#1F2937] rounded-xl p-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h2 class="text-base font-semibold text-white">Agency MBS 存量规模演变 (~$9.4T)</h2>
+                            <p class="text-xs text-slate-400 mt-0.5">FNMA / FHLMC 存量保持平稳，Ginnie Mae (GNMA) 稳步扩张 (单位: 万亿美元 $T)</p>
+                        </div>
+                        <span class="font-mono text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-md self-start">总存量: $9.42T</span>
+                    </div>
+                    <div class="relative w-full h-[280px]">
+                        <canvas id="chart-agency-outstanding"></canvas>
+                    </div>
+                </div>
+
+                <!-- Non-Agency (PLS) 发行爆发 -->
+                <div class="lg:col-span-5 bg-[#111827] border border-[#1F2937] rounded-xl p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-4">
+                            <div>
+                                <h2 class="text-base font-semibold text-white">Non-Agency (PLS) 发行占比与规模</h2>
+                                <p class="text-xs text-slate-400 mt-0.5">PLS 占比升至 12.2%，创 2008 年金融危机以来新高</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-3 mb-4">
+                            <div class="bg-[#0B1120] border border-[#1F2937] rounded-lg p-3">
+                                <div class="text-[11px] text-slate-400">PLS 发行占比</div>
+                                <div class="text-lg font-bold font-mono text-sky-400 mt-0.5">12.2%</div>
+                                <div class="text-[10px] text-emerald-400 mt-0.5">2008年来新高</div>
+                            </div>
+                            <div class="bg-[#0B1120] border border-[#1F2937] rounded-lg p-3">
+                                <div class="text-[11px] text-slate-400">单月发行峰值</div>
+                                <div class="text-lg font-bold font-mono text-white mt-0.5">$20.8B</div>
+                                <div class="text-[10px] text-slate-400 mt-0.5">Non-QM/Jumbo</div>
+                            </div>
+                            <div class="bg-[#0B1120] border border-[#1F2937] rounded-lg p-3">
+                                <div class="text-[11px] text-slate-400">第一顺位 PLS</div>
+                                <div class="text-lg font-bold font-mono text-emerald-400 mt-0.5">+44%</div>
+                                <div class="text-[10px] text-slate-400 mt-0.5">同比大增 (YoY)</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="relative w-full h-[185px]">
+                        <canvas id="chart-pls-share"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 3: 提前还款与信用风险 (Prepayment & Credit)             -->
+        <!-- ========================================================= -->
+        <section id="tab-prepayment" class="tab-panel space-y-6">
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                <!-- S-Curve 提前还款模型图 -->
+                <div class="xl:col-span-7 bg-[#111827] border border-[#1F2937] rounded-xl p-5 flex flex-col">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h2 class="text-base font-semibold text-white">S-Curve 提前还款模型 (CPR vs 再融资激励 Incentive)</h2>
+                            <p class="text-xs text-slate-400 mt-0.5">Incentive = 资产池加权平均利率 (WAC) - 当前市场 30Y 房贷利率 (7.21%)</p>
+                        </div>
+                    </div>
+                    <div class="relative w-full h-[330px]">
+                        <canvas id="chart-scurve"></canvas>
+                    </div>
+                    <!-- 底部解读标签 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 pt-4 border-t border-[#1F2937]">
+                        <div class="bg-sky-500/10 border border-sky-500/20 rounded-lg p-3">
+                            <div class="text-xs font-semibold text-sky-400 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                                锁定效应区 (Lock-in Effect: 2.5% - 4.5% 票息)
+                            </div>
+                            <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+                                再融资激励深度为负 (-250 至 -450 bps)，借款人主动再融资意愿几乎为零，CPR 维持在 3%~5% 的自然搬迁/换房底线水平，资产池呈现高度稳定的现金流与正凸性特征。
+                            </p>
+                        </div>
+                        <div class="bg-rose-500/10 border border-rose-500/20 rounded-lg p-3">
+                            <div class="text-xs font-semibold text-rose-400 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                                提前还款敏感区 (Refi Sensitive: 6.5%+ 票息)
+                            </div>
+                            <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+                                WAC 接近或高于 7.21%，处于 S-Curve 陡峭拐点附近。一旦利率下行 50 bps，CPR 将非线性跃升至 20%~35%+，引发显著的负凸性与再投资风险。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 信用质量与宏观基本面监测 -->
+                <div class="xl:col-span-5 space-y-6">
+                    <!-- 信用风险预警看板 -->
+                    <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h2 class="text-base font-semibold text-white">信用质量与拖欠率监测</h2>
+                                <p class="text-xs text-slate-400 mt-0.5">数据基准：MBA Q3 2026 NDS &amp; Freddie Mac</p>
+                            </div>
+                            <span class="px-2 py-1 text-[11px] font-mono rounded bg-rose-500/15 text-rose-400 border border-rose-500/30">政府担保承压</span>
+                        </div>
+
+                        <div class="space-y-3">
+                            <!-- 总体拖欠率 -->
+                            <div class="bg-[#0B1120] border border-[#1F2937] rounded-lg p-3.5 flex items-center justify-between">
+                                <div>
+                                    <div class="text-xs text-slate-400">总体按揭拖欠率 (Total Delinquency)</div>
+                                    <div class="text-xs font-mono text-amber-400 mt-1">环比 +5 bps | 同比 +43 bps</div>
+                                </div>
+                                <div class="text-xl font-bold font-mono text-white">4.42%</div>
+                            </div>
+
+                            <!-- FHA 法拍率 - 标红预警 -->
+                            <div class="bg-rose-950/30 border border-rose-500/40 rounded-lg p-3.5 flex items-center justify-between">
+                                <div>
+                                    <div class="text-xs font-semibold text-rose-300 flex items-center gap-1.5">
+                                        <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+                                        FHA 法拍率 (FHA Foreclosure Inventory)
+                                    </div>
+                                    <div class="text-xs text-rose-400/90 mt-1">创 2017 年 Q1 以来最高水平 (高风险预警)</div>
+                                </div>
+                                <div class="text-xl font-bold font-mono text-rose-400">1.89%</div>
+                            </div>
+
+                            <!-- VA 法拍率 - 标黄预警 -->
+                            <div class="bg-amber-950/30 border border-amber-500/40 rounded-lg p-3.5 flex items-center justify-between">
+                                <div>
+                                    <div class="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                                        VA 法拍率 (VA Foreclosure Inventory)
+                                    </div>
+                                    <div class="text-xs text-amber-400/90 mt-1">创 2016 年 Q4 以来最高水平 (中度预警)</div>
+                                </div>
+                                <div class="text-xl font-bold font-mono text-amber-400">1.06%</div>
+                            </div>
+
+                            <!-- 其余两项并排 -->
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="bg-[#0B1120] border border-[#1F2937] rounded-lg p-3.5">
+                                    <div class="text-xs text-slate-400">法拍启动率 (Starts)</div>
+                                    <div class="text-lg font-bold font-mono text-white mt-1">0.21%</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">仍处于历史低位</div>
+                                </div>
+                                <div class="bg-[#0B1120] border border-[#1F2937] rounded-lg p-3.5">
+                                    <div class="text-xs text-slate-400">Freddie Mac 60+天拖欠</div>
+                                    <div class="text-lg font-bold font-mono text-emerald-400 mt-1">0.58%</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">常规贷款信用稳健</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 宏观基本面支撑 -->
+                    <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-5">
+                        <h3 class="text-sm font-semibold text-white mb-3">宏观基本面支撑指标</h3>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-[#0B1120] border border-[#1F2937] rounded-lg p-4">
+                                <div class="text-xs text-slate-400">美国失业率 (2026年10月)</div>
+                                <div class="text-2xl font-bold font-mono text-emerald-400 mt-1">4.1%</div>
+                                <div class="w-full bg-slate-800 h-1.5 rounded-full mt-2 overflow-hidden">
+                                    <div class="bg-emerald-400 h-full rounded-full" style="width: 41%"></div>
+                                </div>
+                                <div class="text-[11px] text-slate-400 mt-1.5">劳动力市场维持韧性</div>
+                            </div>
+                            <div class="bg-[#0B1120] border border-[#1F2937] rounded-lg p-4">
+                                <div class="text-xs text-slate-400">FHFA 房价指数同比</div>
+                                <div class="text-2xl font-bold font-mono text-sky-400 mt-1">+1.9%</div>
+                                <div class="w-full bg-slate-800 h-1.5 rounded-full mt-2 overflow-hidden">
+                                    <div class="bg-sky-400 h-full rounded-full" style="width: 62%"></div>
+                                </div>
+                                <div class="text-[11px] text-slate-400 mt-1.5">温和正增长，缓冲 LTV 风险</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 4: 利率情景压力测试器 (Rate Shock Simulator)            -->
+        <!-- ========================================================= -->
+        <section id="tab-simulator" class="tab-panel space-y-6">
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                <!-- 左侧控制面板 -->
+                <div class="xl:col-span-4 bg-[#111827] border border-[#1F2937] rounded-xl p-5 space-y-6">
+                    <div>
+                        <h2 class="text-base font-semibold text-white">压力测试参数设定</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">模拟利率平移与利差冲击下的 MBS 价格与负凸性表现</p>
+                    </div>
+
+                    <!-- 选择目标证券 -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-2">选择目标证券 (Target Security)</label>
+                        <div class="grid grid-cols-2 gap-2" id="sim-security-group">
+                            <button data-sec="3.5" class="sec-btn text-left p-2.5 rounded-lg border border-[#1F2937] bg-[#0B1120] hover:border-slate-600 transition-all">
+                                <div class="font-mono text-sm font-bold text-white">UMBS 3.5%</div>
+                                <div class="text-[11px] text-slate-400">深折价 | 正凸性</div>
+                            </button>
+                            <button data-sec="5.5" class="sec-btn text-left p-2.5 rounded-lg border border-[#1F2937] bg-[#0B1120] hover:border-slate-600 transition-all">
+                                <div class="font-mono text-sm font-bold text-white">UMBS 5.5%</div>
+                                <div class="text-[11px] text-slate-400">温和折价 | 均衡</div>
+                            </button>
+                            <button data-sec="6.0" class="sec-btn active text-left p-2.5 rounded-lg border border-sky-500 bg-sky-500/10 transition-all">
+                                <div class="font-mono text-sm font-bold text-sky-400">UMBS 6.0%</div>
+                                <div class="text-[11px] text-sky-300/80">近面值 | 基准档</div>
+                            </button>
+                            <button data-sec="6.5" class="sec-btn text-left p-2.5 rounded-lg border border-[#1F2937] bg-[#0B1120] hover:border-slate-600 transition-all">
+                                <div class="font-mono text-sm font-bold text-white">UMBS 6.5%</div>
+                                <div class="text-[11px] text-slate-400">溢价 | 强负凸性</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 滑块 1: 10Y 美债平移 -->
+                    <div>
+                        <div class="flex items-center justify-between text-xs mb-2">
+                            <span class="text-slate-300 font-medium">10Y 美债利率平移 (Rate Shock)</span>
+                            <span id="val-rate-shock" class="font-mono font-bold text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded">0 bps</span>
+                        </div>
+                        <input type="range" id="slider-rate-shock" min="-150" max="150" step="5" value="0" class="w-full">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                            <span>-150 bps</span>
+                            <span>0</span>
+                            <span>+150 bps</span>
+                        </div>
+                    </div>
+
+                    <!-- 滑块 2: MBS 利差变动 -->
+                    <div>
+                        <div class="flex items-center justify-between text-xs mb-2">
+                            <span class="text-slate-300 font-medium">MBS 利差变动 (OAS Shock)</span>
+                            <span id="val-spread-shock" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded">0 bps</span>
+                        </div>
+                        <input type="range" id="slider-spread-shock" min="-50" max="50" step="5" value="0" class="w-full">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                            <span>-50 bps</span>
+                            <span>0</span>
+                            <span>+50 bps</span>
+                        </div>
+                    </div>
+
+                    <!-- 一键情景预设 -->
+                    <div class="pt-4 border-t border-[#1F2937]">
+                        <label class="block text-xs font-medium text-slate-300 mb-2.5">一键情景预设 (Scenario Presets)</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="applyPreset(0, 0)" class="px-3 py-2 rounded-lg bg-[#0B1120] hover:bg-[#1E293B] border border-[#1F2937] text-xs text-slate-300 transition-colors text-left">
+                                <div class="font-medium text-white">基准情景 (Base)</div>
+                                <div class="font-mono text-[10px] text-slate-400">Rate 0 | OAS 0</div>
+                            </button>
+                            <button onclick="applyPreset(-100, -10)" class="px-3 py-2 rounded-lg bg-[#0B1120] hover:bg-[#1E293B] border border-[#1F2937] text-xs text-slate-300 transition-colors text-left">
+                                <div class="font-medium text-emerald-400">美联储降息周期</div>
+                                <div class="font-mono text-[10px] text-slate-400">Rate -100bp | OAS -10bp</div>
+                            </button>
+                            <button onclick="applyPreset(100, 15)" class="px-3 py-2 rounded-lg bg-[#0B1120] hover:bg-[#1E293B] border border-[#1F2937] text-xs text-slate-300 transition-colors text-left">
+                                <div class="font-medium text-rose-400">滞胀利率飙升</div>
+                                <div class="font-mono text-[10px] text-slate-400">Rate +100bp | OAS +15bp</div>
+                            </button>
+                            <button onclick="applyPreset(0, 35)" class="px-3 py-2 rounded-lg bg-[#0B1120] hover:bg-[#1E293B] border border-[#1F2937] text-xs text-slate-300 transition-colors text-left">
+                                <div class="font-medium text-amber-400">利差大幅走阔</div>
+                                <div class="font-mono text-[10px] text-slate-400">Rate 0 | OAS +35bp</div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧实时计算输出与曲线 -->
+                <div class="xl:col-span-8 space-y-6">
+                    <!-- 4 个实时输出 KPI -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4">
+                            <div class="text-xs text-slate-400">模拟后 30Y 房贷利率</div>
+                            <div id="out-mortgage-rate" class="text-2xl font-bold font-mono text-white mt-1">7.21%</div>
+                            <div id="out-mortgage-diff" class="text-xs font-mono text-slate-400 mt-1">基准: 7.21%</div>
+                        </div>
+                        <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4">
+                            <div class="text-xs text-slate-400">模拟 TBA 价格</div>
+                            <div id="out-tba-price" class="text-2xl font-bold font-mono text-sky-400 mt-1">99-05</div>
+                            <div id="out-tba-dec" class="text-xs font-mono text-slate-400 mt-1">十进制: 99.16</div>
+                        </div>
+                        <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4">
+                            <div class="text-xs text-slate-400">价格涨跌幅 (%)</div>
+                            <div id="out-price-chg" class="text-2xl font-bold font-mono text-slate-200 mt-1">0.00%</div>
+                            <div id="out-price-pts" class="text-xs font-mono text-slate-400 mt-1">0.00 pts</div>
+                        </div>
+                        <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4">
+                            <div class="text-xs text-slate-400">预期 1M CPR 变化</div>
+                            <div id="out-cpr" class="text-2xl font-bold font-mono text-amber-400 mt-1">8.5%</div>
+                            <div id="out-cpr-diff" class="text-xs font-mono text-slate-400 mt-1">变动: 0.0%</div>
+                        </div>
+                    </div>
+
+                    <!-- 价格-利率动态曲线图（含负凸性） -->
+                    <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-5">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                            <div>
+                                <h2 class="text-base font-semibold text-white">价格 - 利率动态曲线 (含负凸性 Negative Convexity 效应)</h2>
+                                <p class="text-xs text-slate-400 mt-0.5">对比所选 UMBS 实际价格曲线与线性久期切线，实时标注当前模拟点</p>
+                            </div>
+                            <span id="sim-convexity-badge" class="text-xs font-mono px-2.5 py-1 rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/20 self-start">负凸性明显</span>
+                        </div>
+                        <div class="relative w-full h-[320px]">
+                            <canvas id="chart-simulator"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="border-t border-[#1F2937] bg-[#0B1120] py-4 mt-auto">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <div>US RMBS Analytics Terminal · 仅供机构研究与教学演示，不构成投资建议</div>
+            <div class="font-mono">Data Snapshot: 2026-12-24 EST</div>
+        </div>
+    </footer>
+
+    <!-- ========================================================= -->
+    <!-- JavaScript 逻辑与 Chart.js 渲染                           -->
+    <!-- ========================================================= -->
+    <script>
+        // 全局 Chart.js 深色主题默认配置
+        Chart.defaults.color = '#94A3B8';
+        Chart.defaults.borderColor = '#1F2937';
+        Chart.defaults.font.family = "'Inter', sans-serif";
+
+        // 存储所有图表实例以便切换标签页时自适应 resize
+        const charts = {};
+
+        // ==========================================
+        // 1. 数据定义
+        // ==========================================
+
+        // Tab 1: 2026年 12 个月利率与利差走势
+        const ratesData1Y = {
+            labels: ['26-01', '26-02', '26-03', '26-04', '26-05', '26-06', '26-07', '26-08', '26-09', '26-10', '26-11', '26-12'],
+            mortgage30Y: [6.18, 6.26, 6.38, 6.52, 6.65, 6.79, 6.88, 6.96, 7.05, 7.12, 7.15, 7.21],
+            ust10Y:      [4.25, 4.31, 4.40, 4.52, 4.61, 4.72, 4.78, 4.84, 4.91, 4.96, 4.99, 5.03],
+            spreadBps:   [193,  195,  198,  200,  204,  207,  210,  212,  214,  216,  216,  218]
+        };
+
+        // Tab 2: UMBS 30YR TBA 票息栈数据 (2026-12-24)
+        const tbaCoupons = [
+            {
+                coupon: '2.5%', cVal: 2.5, priceStr: '78-14', priceDec: 78.4375, chg: '-0-05', oas: 24, dur: 7.45, conv: 0.52, cpr: 3.8,
+                tag: '深度折价 / 强锁定效应', tagColor: 'sky',
+                desc: '极度深度折价票息，借款人平均利率远低于当前 7.21% 市场水平。主动再融资意愿基本归零，提前还款完全由自然搬迁驱动，呈现类似长久期国债的正凸性特征，对利率上行敏感但无提前还款截断风险。'
+            },
+            {
+                coupon: '3.5%', cVal: 3.5, priceStr: '84-26', priceDec: 84.8125, chg: '-0-04', oas: 28, dur: 7.10, conv: 0.38, cpr: 4.4,
+                tag: '深度折价 / 正凸性', tagColor: 'sky',
+                desc: '存量规模最大的低票息池之一。在 7.21% 房贷利率下具有极强的“锁定效应 (Lock-in Effect)”，WALA 较高且现金流高度可预测，适合作为长久期防卫性配置。'
+            },
+            {
+                coupon: '4.5%', cVal: 4.5, priceStr: '91-06', priceDec: 91.1875, chg: '-0-03', oas: 34, dur: 6.55, conv: 0.12, cpr: 5.2,
+                tag: '中度折价 / 凸性中性', tagColor: 'emerald',
+                desc: '处于折价区间，目前仍远离再融资触发线。若 30Y 房贷利率回落至 5.5% 以下才会开始出现明显的提前还款加速，当前风险收益比均衡。'
+            },
+            {
+                coupon: '5.0%', cVal: 5.0, priceStr: '94-04', priceDec: 94.1250, chg: '-0-03', oas: 38, dur: 6.12, conv: -0.18, cpr: 6.1,
+                tag: '温和折价 / 轻微负凸', tagColor: 'emerald',
+                desc: '接近 Belly 区间，随着利率波动率维持高位，其内嵌看涨期权价值开始显现，凸性转负但幅度温和，是机构配置兼顾利差与防卫的常用档位。'
+            },
+            {
+                coupon: '5.5%', cVal: 5.5, priceStr: '96-28', priceDec: 96.8750, chg: '-0-02', oas: 42, dur: 5.48, conv: -0.68, cpr: 7.2,
+                tag: '真实报价 / 核心交易档', tagColor: 'amber',
+                desc: '【2026-12-24 真实报价 96-28】温和折价，流动性极佳。若美联储开启降息周期推动房贷利率跌破 6.2%，该档将面临明显的久期缩短（负凸性），但当前折价提供了约 3 个点的资本利得缓冲。'
+            },
+            {
+                coupon: '6.0%', cVal: 6.0, priceStr: '99-05', priceDec: 99.15625, chg: '-0-01', oas: 48, dur: 4.65, conv: -1.35, cpr: 8.5,
+                tag: '真实报价 / 近面值基准', tagColor: 'amber',
+                desc: '【2026-12-24 真实报价 99-05】最接近面值 (Par) 的当期票息主力档位，OAS 吸引力突出。处于 S-Curve 加速前夜，对利率下行高度敏感，需密切监控 MOVE 指数与负凸性对冲成本。'
+            },
+            {
+                coupon: '6.5%', cVal: 6.5, priceStr: '100-31', priceDec: 100.96875, chg: '-0-01', oas: 55, dur: 3.62, conv: -2.15, cpr: 12.8,
+                tag: '真实报价 / 溢价强负凸', tagColor: 'rose',
+                desc: '【2026-12-24 真实报价 100-31】溢价交易的高票息档位，WAC 接近当前市场利率。具备极强的负凸性 (-2.15)：利率下行时价格上涨受提前还款封顶（100 面值回归风险），利率上行时久期迅速拉长。'
+            },
+            {
+                coupon: '7.0%', cVal: 7.0, priceStr: '102-12', priceDec: 102.3750, chg: '0-00', oas: 62, dur: 2.85, conv: -2.65, cpr: 18.4,
+                tag: '高溢价 / 极高再融资风险', tagColor: 'rose',
+                desc: '深度处于再融资敏感区，借款人一旦遇到利率小幅回调即会迅速再融资。虽然票息收益高，但溢价摊销与负凸性风险极大，通常需要挑选特定低余额 (Low Loan Balance) 资产池进行防卫。'
+            }
+        ];
+
+        // Tab 4: 压力测试证券基础参数
+        const simSecurities = {
+            '3.5': { name: 'UMBS 30Y 3.5%', basePrice: 84.8125, dur: 7.10, conv: 0.38, baseCpr: 4.4, wac: 4.15 },
+            '5.5': { name: 'UMBS 30Y 5.5%', basePrice: 96.8750, dur: 5.48, conv: -0.68, baseCpr: 7.2, wac: 6.25 },
+            '6.0': { name: 'UMBS 30Y 6.0%', basePrice: 99.15625, dur: 4.65, conv: -1.35, baseCpr: 8.5, wac: 6.75 },
+            '6.5': { name: 'UMBS 30Y 6.5%', basePrice: 100.96875, dur: 3.62, conv: -2.15, baseCpr: 12.8, wac: 7.25 }
+        };
+
+        let currentSimSec = '6.0';
+        let selectedCouponIndex = 5; // 默认选中 6.0%
+
+        // 工具函数：十进制价格转 32 进制 (如 99.15625 -> 99-05)
+        function decToTicks(dec) {
+            const handle = Math.floor(dec);
+            let ticks = Math.round((dec - handle) * 32);
+            if (ticks === 32) {
+                return `${handle + 1}-00`;
+            }
+            return `${handle}-${ticks.toString().padStart(2, '0')}`;
+        }
+
+        // 工具函数：S-Curve CPR 估算模型 (基于 Incentive = WAC - MortgageRate)
+        function calcSCurveCPR(incentiveBps) {
+            // Logistic S-Curve: 底线 ~3.8%, 顶线 ~46%, 拐点在 +75 bps
+            const x = incentiveBps / 100; // 转为百分比
+            const minCPR = 3.8;
+            const maxCPR = 46.0;
+            const k = 2.6;
+            const x0 = 0.75;
+            return minCPR + (maxCPR - minCPR) / (1 + Math.exp(-k * (x - x0)));
+        }
+
+        // ==========================================
+        // 2. 初始化所有图表
+        // ==========================================
+
+        function initTab1Charts() {
+            // 图表 A: 利率与利差双轴图
+            const ctxA = document.getElementById('chart-rates-spread').getContext('2d');
+            charts.ratesSpread = new Chart(ctxA, {
+                type: 'line',
+                data: {
+                    labels: ratesData1Y.labels,
+                    datasets: [
+                        {
+                            label: '30Y 固定房贷利率 (%)',
+                            data: ratesData1Y.mortgage30Y,
+                            borderColor: '#F43F5E',
+                            backgroundColor: 'rgba(244, 63, 94, 0.08)',
+                            borderWidth: 2.5,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#F43F5E',
+                            tension: 0.3,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: '10Y 美债收益率 (%)',
+                            data: ratesData1Y.ust10Y,
+                            borderColor: '#38BDF8',
+                            backgroundColor: 'rgba(56, 189, 248, 0.08)',
+                            borderWidth: 2.5,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#38BDF8',
+                            tension: 0.3,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: '30Y-10Y 利差 (bps)',
+                            data: ratesData1Y.spreadBps,
+                            borderColor: '#F59E0B',
+                            backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                            borderWidth: 1.5,
+                            borderDash: [4, 4],
+                            fill: true,
+                            pointRadius: 0,
+                            tension: 0.3,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, padding: 14, font: { size: 12 } } },
+                        tooltip: {
+                            backgroundColor: '#0F172A',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            titleFont: { family: 'JetBrains Mono' },
+                            bodyFont: { family: 'JetBrains Mono' }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { family: 'JetBrains Mono', size: 11 } } },
+                        y: {
+                            type: 'linear', position: 'left', min: 3.8, max: 7.6,
+                            grid: { color: '#1F2937' },
+                            ticks: { callback: v => v.toFixed(1) + '%', font: { family: 'JetBrains Mono', size: 11 } }
+                        },
+                        y1: {
+                            type: 'linear', position: 'right', min: 140, max: 240,
+                            grid: { drawOnChartArea: false },
+                            ticks: { callback: v => v + ' bp', color: '#F59E0B', font: { family: 'JetBrains Mono', size: 11 } }
+                        }
+                    }
+                }
+            });
+
+            // 图表 B: 美债收益率曲线 vs 各房贷品种利率对比
+            const ctxB = document.getElementById('chart-curve-products').getContext('2d');
+            charts.curveProducts = new Chart(ctxB, {
+                type: 'bar',
+                data: {
+                    labels: ['2Y UST', '5Y UST', '7Y UST', '10Y UST', '30Y UST', '7/6 ARM', '15Y Fix', '30Y FHA', '30Y VA', '30Y MND', '30Y Jumbo'],
+                    datasets: [
+                        {
+                            label: '收益率 / 房贷利率 (%)',
+                            data: [4.853, 4.861, 4.930, 5.027, 5.434, 6.75, 6.93, 7.00, 7.01, 7.42, 7.52],
+                            backgroundColor: [
+                                '#0284C7', '#0284C7', '#0284C7', '#38BDF8', '#0284C7',
+                                '#10B981', '#10B981', '#F59E0B', '#F59E0B', '#F43F5E', '#E11D48'
+                            ],
+                            borderRadius: 5,
+                            barPercentage: 0.65
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0F172A',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            bodyFont: { family: 'JetBrains Mono' },
+                            callbacks: { label: ctx => ` ${ctx.parsed.y.toFixed(3)}%` }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { family: 'JetBrains Mono', size: 10 }, maxRotation: 40, minRotation: 40 } },
+                        y: {
+                            min: 4.0, max: 8.0,
+                            grid: { color: '#1F2937' },
+                            ticks: { callback: v => v.toFixed(1) + '%', font: { family: 'JetBrains Mono', size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function initTab2Charts() {
+            // 渲染 TBA 表格
+            renderTbaTable();
+            renderCouponDetail(selectedCouponIndex);
+
+            // Agency MBS 存量堆叠柱状图
+            const ctxAgency = document.getElementById('chart-agency-outstanding').getContext('2d');
+            charts.agencyOutstanding = new Chart(ctxAgency, {
+                type: 'bar',
+                data: {
+                    labels: ['2022', '2023', '2024', '2025', '2026 Q4'],
+                    datasets: [
+                        { label: 'FNMA (房利美)', data: [3.62, 3.64, 3.65, 3.66, 3.67], backgroundColor: '#38BDF8', borderRadius: 3 },
+                        { label: 'FHLMC (房地美)', data: [2.95, 2.98, 3.01, 3.03, 3.05], backgroundColor: '#6366F1', borderRadius: 3 },
+                        { label: 'GNMA (吉利美)', data: [2.21, 2.34, 2.48, 2.59, 2.70], backgroundColor: '#10B981', borderRadius: 3 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+                        tooltip: {
+                            backgroundColor: '#0F172A', borderColor: '#334155', borderWidth: 1,
+                            bodyFont: { family: 'JetBrains Mono' },
+                            callbacks: { label: ctx => ` ${ctx.dataset.label}: $${ctx.parsed.y.toFixed(2)}T` }
+                        }
+                    },
+                    scales: {
+                        x: { stacked: true, grid: { display: false }, ticks: { font: { family: 'JetBrains Mono', size: 11 } } },
+                        y: { stacked: true, grid: { color: '#1F2937' }, ticks: { callback: v => '$' + v + 'T', font: { family: 'JetBrains Mono', size: 11 } } }
+                    }
+                }
+            });
+
+            // Non-Agency PLS 发行占比折线图
+            const ctxPls = document.getElementById('chart-pls-share').getContext('2d');
+            charts.plsShare = new Chart(ctxPls, {
+                type: 'line',
+                data: {
+                    labels: ['2021', '2022', '2023', '2024', '2025', '2026'],
+                    datasets: [{
+                        label: 'PLS 发行占比 (%)',
+                        data: [4.8, 5.4, 6.2, 7.9, 9.8, 12.2],
+                        borderColor: '#38BDF8',
+                        backgroundColor: 'rgba(56, 189, 248, 0.15)',
+                        fill: true,
+                        borderWidth: 2.5,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#38BDF8',
+                        tension: 0.35
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0F172A', borderColor: '#334155', borderWidth: 1,
+                            bodyFont: { family: 'JetBrains Mono' },
+                            callbacks: { label: ctx => ` PLS 占比: ${ctx.parsed.y}%` }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { family: 'JetBrains Mono', size: 11 } } },
+                        y: { min: 0, max: 15, grid: { color: '#1F2937' }, ticks: { callback: v => v + '%', font: { family: 'JetBrains Mono', size: 11 } } }
+                    }
+                }
+            });
+        }
+
+        function initTab3Charts() {
+            // S-Curve 提前还款模型图
+            const incentives = [];
+            const cprValues = [];
+            for (let inc = -400; inc <= 250; inc += 25) {
+                incentives.push(inc);
+                cprValues.push(Number(calcSCurveCPR(inc).toFixed(1)));
+            }
+
+            // 标注当前 7.21% 利率下各典型票息的位置
+            const ctxS = document.getElementById('chart-scurve').getContext('2d');
+            charts.sCurve = new Chart(ctxS, {
+                type: 'line',
+                data: {
+                    labels: incentives.map(v => (v > 0 ? '+' : '') + v + ' bp'),
+                    datasets: [
+                        {
+                            label: '模型年化提前还款率 (CPR %)',
+                            data: cprValues,
+                            borderColor: '#38BDF8',
+                            backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                            fill: true,
+                            borderWidth: 3,
+                            pointRadius: 2,
+                            tension: 0.4
+                        },
+                        {
+                            label: '低票息锁定区 (3.5% 池)',
+                            data: incentives.map(v => v === -300 ? Number(calcSCurveCPR(v).toFixed(1)) : null),
+                            borderColor: '#10B981',
+                            backgroundColor: '#10B981',
+                            pointRadius: 7,
+                            pointHoverRadius: 9,
+                            showLine: false
+                        },
+                        {
+                            label: '高票息敏感区 (6.5%+ 池)',
+                            data: incentives.map(v => v === 25 ? Number(calcSCurveCPR(v).toFixed(1)) : null),
+                            borderColor: '#F43F5E',
+                            backgroundColor: '#F43F5E',
+                            pointRadius: 7,
+                            pointHoverRadius: 9,
+                            showLine: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+                        tooltip: {
+                            backgroundColor: '#0F172A', borderColor: '#334155', borderWidth: 1,
+                            bodyFont: { family: 'JetBrains Mono' },
+                            callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y}% CPR` }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#1F2937' },
+                            ticks: { maxTicksLimit: 10, font: { family: 'JetBrains Mono', size: 10 } },
+                            title: { display: true, text: '再融资激励 Incentive = WAC - 7.21% (bps)', color: '#64748B', font: { size: 11 } }
+                        },
+                        y: {
+                            min: 0, max: 50,
+                            grid: { color: '#1F2937' },
+                            ticks: { callback: v => v + '%', font: { family: 'JetBrains Mono', size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function initTab4Charts() {
+            const ctxSim = document.getElementById('chart-simulator').getContext('2d');
+            charts.simulator = new Chart(ctxSim, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: '实际 MBS 价格曲线 (含凸性)',
+                            data: [],
+                            borderColor: '#38BDF8',
+                            borderWidth: 3,
+                            pointRadius: 0,
+                            tension: 0.35
+                        },
+                        {
+                            label: '线性久期切线 (无凸性基准)',
+                            data: [],
+                            borderColor: '#64748B',
+                            borderWidth: 1.5,
+                            borderDash: [5, 5],
+                            pointRadius: 0,
+                            tension: 0
+                        },
+                        {
+                            label: '当前模拟情景点',
+                            data: [],
+                            borderColor: '#F43F5E',
+                            backgroundColor: '#F43F5E',
+                            pointRadius: 8,
+                            pointHoverRadius: 10,
+                            showLine: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+                        tooltip: {
+                            backgroundColor: '#0F172A', borderColor: '#334155', borderWidth: 1,
+                            bodyFont: { family: 'JetBrains Mono' },
+                            callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)}` }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#1F2937' },
+                            ticks: { font: { family: 'JetBrains Mono', size: 10 } },
+                            title: { display: true, text: '10Y 美债利率平移 (bps)', color: '#64748B', font: { size: 11 } }
+                        },
+                        y: {
+                            grid: { color: '#1F2937' },
+                            ticks: { font: { family: 'JetBrains Mono', size: 11 } },
+                            title: { display: true, text: 'TBA 价格 (十进制)', color: '#64748B', font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+
+            updateSimulator();
+        }
+
+        // ==========================================
+        // 3. 交互逻辑函数
+        // ==========================================
+
+        // Tab 1: 6M / 1Y 切换
+        document.getElementById('btn-range-6m').addEventListener('click', function() {
+            setRangeBtnActive(this);
+            const sliceIdx = 6;
+            charts.ratesSpread.data.labels = ratesData1Y.labels.slice(sliceIdx);
+            charts.ratesSpread.data.datasets[0].data = ratesData1Y.mortgage30Y.slice(sliceIdx);
+            charts.ratesSpread.data.datasets[1].data = ratesData1Y.ust10Y.slice(sliceIdx);
+            charts.ratesSpread.data.datasets[2].data = ratesData1Y.spreadBps.slice(sliceIdx);
+            charts.ratesSpread.update();
+        });
+
+        document.getElementById('btn-range-1y').addEventListener('click', function() {
+            setRangeBtnActive(this);
+            charts.ratesSpread.data.labels = ratesData1Y.labels;
+            charts.ratesSpread.data.datasets[0].data = ratesData1Y.mortgage30Y;
+            charts.ratesSpread.data.datasets[1].data = ratesData1Y.ust10Y;
+            charts.ratesSpread.data.datasets[2].data = ratesData1Y.spreadBps;
+            charts.ratesSpread.update();
+        });
+
+        function setRangeBtnActive(activeBtn) {
+            document.querySelectorAll('.range-btn').forEach(btn => {
+                btn.classList.remove('bg-sky-500/20', 'text-sky-400', 'border', 'border-sky-500/30');
+                btn.classList.add('text-slate-400');
+            });
+            activeBtn.classList.remove('text-slate-400');
+            activeBtn.classList.add('bg-sky-500/20', 'text-sky-400', 'border', 'border-sky-500/30');
+        }
+
+        // Tab 2: 渲染 TBA 报价表与点击交互
+        function renderTbaTable() {
+            const tbody = document.getElementById('tba-table-body');
+            tbody.innerHTML = '';
+            tbaCoupons.forEach((item, idx) => {
+                const isSelected = idx === selectedCouponIndex;
+                const convColor = item.conv < -1 ? 'text-rose-400' : (item.conv < 0 ? 'text-amber-400' : 'text-emerald-400');
+                const chgColor = item.chg.startsWith('-') ? 'text-rose-400' : 'text-slate-400';
+                const tr = document.createElement('tr');
+                tr.className = `cursor-pointer transition-colors ${isSelected ? 'bg-sky-500/15 border-l-2 border-l-sky-400' : 'hover:bg-[#1E293B]'}`;
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-bold text-white flex items-center gap-2">
+                        <span>UMBS ${item.coupon}</span>
+                        ${['5.5%', '6.0%', '6.5%'].includes(item.coupon) ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-sans font-normal">实盘</span>' : ''}
+                    </td>
+                    <td class="py-3 px-4 text-right font-semibold text-white">${item.priceStr}</td>
+                    <td class="py-3 px-4 text-right ${chgColor}">${item.chg}</td>
+                    <td class="py-3 px-4 text-right text-sky-300">+${item.oas} bp</td>
+                    <td class="py-3 px-4 text-right text-slate-200">${item.dur.toFixed(2)}</td>
+                    <td class="py-3 px-4 text-right font-semibold ${convColor}">${item.conv > 0 ? '+' : ''}${item.conv.toFixed(2)}</td>
+                    <td class="py-3 px-4 text-right text-slate-300">${item.cpr.toFixed(1)}%</td>
+                `;
+                tr.addEventListener('click', () => {
+                    selectedCouponIndex = idx;
+                    renderTbaTable();
+                    renderCouponDetail(idx);
+                });
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderCouponDetail(idx) {
+            const item = tbaCoupons[idx];
+            const card = document.getElementById('coupon-detail-card');
+            const badgeColors = {
+                sky: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
+                emerald: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+                amber: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+                rose: 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+            };
+
+            card.innerHTML = `
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <span class="text-xs text-slate-400 uppercase tracking-wider">选中票息深度解读</span>
+                        <span class="text-xs px-2.5 py-0.5 rounded-full border ${badgeColors[item.tagColor]}">${item.tag}</span>
+                    </div>
+                    <div class="flex items-baseline gap-3 mb-4">
+                        <h3 class="text-2xl font-bold font-mono text-white">UMBS 30Y ${item.coupon}</h3>
+                        <span class="text-lg font-mono font-semibold text-sky-400">${item.priceStr}</span>
+                    </div>
+                    <p class="text-sm text-slate-300 leading-relaxed bg-[#0B1120] border border-[#1F2937] rounded-lg p-3.5 mb-5">
+                        ${item.desc}
+                    </p>
+                </div>
+
+                <div class="space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-[#0B1120] border border-[#1F2937] rounded-lg p-3">
+                            <div class="text-[11px] text-slate-400">有效久期 (Eff. Dur)</div>
+                            <div class="text-lg font-bold font-mono text-white mt-0.5">${item.dur.toFixed(2)} <span class="text-xs font-normal text-slate-500">yrs</span></div>
+                        </div>
+                        <div class="bg-[#0B1120] border border-[#1F2937] rounded-lg p-3">
+                            <div class="text-[11px] text-slate-400">凸性 (Convexity)</div>
+                            <div class="text-lg font-bold font-mono ${item.conv < 0 ? 'text-rose-400' : 'text-emerald-400'} mt-0.5">${item.conv > 0 ? '+' : ''}${item.conv.toFixed(2)}</div>
+                        </div>
+                    </div>
+                    <div class="bg-[#0B1120] border border-[#1F2937] rounded-lg p-3">
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-400">提前还款敏感度 (1M CPR)</span>
+                            <span class="font-mono text-white">${item.cpr.toFixed(1)}%</span>
+                        </div>
+                        <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                            <div class="h-full rounded-full ${item.cpr > 10 ? 'bg-rose-500' : (item.cpr > 6 ? 'bg-amber-400' : 'bg-sky-400')}" style="width: ${Math.min(100, item.cpr * 4)}%"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Tab 4: 利率情景压力测试器计算与更新
+        function updateSimulator() {
+            const sec = simSecurities[currentSimSec];
+            const rateShockBps = parseInt(document.getElementById('slider-rate-shock').value, 10);
+            const spreadShockBps = parseInt(document.getElementById('slider-spread-shock').value, 10);
+
+            // 更新滑块显示文本
+            document.getElementById('val-rate-shock').textContent = `${rateShockBps > 0 ? '+' : ''}${rateShockBps} bps`;
+            document.getElementById('val-spread-shock').textContent = `${spreadShockBps > 0 ? '+' : ''}${spreadShockBps} bps`;
+
+            // 计算模拟后 30Y 房贷利率 (基准 7.21% + 利率平移 + 利差冲击)
+            const totalYieldShockDec = (rateShockBps + spreadShockBps) / 10000; // 小数形式，例如 +100bp = 0.01
+            const simMortgageRate = 7.21 + (rateShockBps + spreadShockBps) / 100;
+
+            // 价格泰勒展开估算 (含久期与凸性): dP/P = -D * dy + 0.5 * C * (dy^2) * 100
+            // 注：金融惯例中 MBS Convexity 通常以每 100bp 的百分比变动标度，此处 C 乘以 (dy*100)^2 / 2
+            const calcPrice = (rBps, sBps) => {
+                const dyPct = (rBps + sBps) / 100; // 例如 +1.0 表示 +100 bps
+                let pctChg = (-sec.dur * dyPct) + (0.5 * sec.conv * dyPct * dyPct);
+                // 针对高票息溢价券在大幅降息时增加真实负凸性封顶修正
+                if (sec.conv < -1 && dyPct < -0.5) {
+                    pctChg -= Math.pow(Math.abs(dyPct + 0.5), 1.6) * 0.8;
+                }
+                return sec.basePrice * (1 + pctChg / 100);
+            };
+
+            const simPriceDec = calcPrice(rateShockBps, spreadShockBps);
+            const priceDiffPts = simPriceDec - sec.basePrice;
+            const priceChgPct = (priceDiffPts / sec.basePrice) * 100;
+
+            // 预期 CPR 计算 (基于 S-Curve)
+            const baseIncentive = (sec.wac - 7.21) * 100;
+            const simIncentive = (sec.wac - simMortgageRate) * 100;
+            const cprDelta = calcSCurveCPR(simIncentive) - calcSCurveCPR(baseIncentive);
+            const simCpr = Math.max(2.5, Math.min(48, sec.baseCpr + cprDelta));
+
+            // 更新右侧 KPI 卡片
+            document.getElementById('out-mortgage-rate').textContent = simMortgageRate.toFixed(2) + '%';
+            const mDiff = (rateShockBps + spreadShockBps);
+            document.getElementById('out-mortgage-diff').textContent = `变动: ${mDiff > 0 ? '+' : ''}${mDiff} bps`;
+
+            document.getElementById('out-tba-price').textContent = decToTicks(simPriceDec);
+            document.getElementById('out-tba-dec').textContent = `十进制: ${simPriceDec.toFixed(2)}`;
+
+            const chgEl = document.getElementById('out-price-chg');
+            chgEl.textContent = `${priceChgPct > 0 ? '+' : ''}${priceChgPct.toFixed(2)}%`;
+            chgEl.className = `text-2xl font-bold font-mono mt-1 ${priceChgPct > 0.05 ? 'text-emerald-400' : (priceChgPct < -0.05 ? 'text-rose-400' : 'text-slate-200')}`;
+            document.getElementById('out-price-pts').textContent = `${priceDiffPts > 0 ? '+' : ''}${priceDiffPts.toFixed(2)} pts`;
+
+            document.getElementById('out-cpr').textContent = simCpr.toFixed(1) + '%';
+            document.getElementById('out-cpr-diff').textContent = `变动: ${cprDelta > 0 ? '+' : ''}${cprDelta.toFixed(1)}%`;
+
+            // 凸性徽章
+            const badge = document.getElementById('sim-convexity-badge');
+            if (sec.conv > 0) {
+                badge.textContent = `正凸性 (+${sec.conv.toFixed(2)})`;
+                badge.className = 'text-xs font-mono px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 self-start';
+            } else {
+                badge.textContent = `负凸性 (${sec.conv.toFixed(2)})`;
+                badge.className = 'text-xs font-mono px-2.5 py-1 rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/20 self-start';
+            }
+
+            // 更新价格-利率动态曲线图
+            const shocks = [];
+            const curvePrices = [];
+            const linearPrices = [];
+            const activePoint = [];
+
+            for (let s = -150; s <= 150; s += 15) {
+                shocks.push((s > 0 ? '+' : '') + s);
+                curvePrices.push(Number(calcPrice(s, spreadShockBps).toFixed(2)));
+                // 线性久期切线（以当前利差下 0 利率平移为基准）
+                const baseAtSpread = calcPrice(0, spreadShockBps);
+                const linP = baseAtSpread * (1 - (sec.dur * (s / 100)) / 100);
+                linearPrices.push(Number(linP.toFixed(2)));
+
+                // 标注最接近当前滑块的点
+                if (Math.abs(s - rateShockBps) < 8) {
+                    activePoint.push(Number(simPriceDec.toFixed(2)));
+                } else {
+                    activePoint.push(null);
+                }
+            }
+
+            charts.simulator.data.labels = shocks;
+            charts.simulator.data.datasets[0].data = curvePrices;
+            charts.simulator.data.datasets[1].data = linearPrices;
+            charts.simulator.data.datasets[2].data = activePoint;
+            charts.simulator.update();
+        }
+
+        // 一键情景预设
+        function applyPreset(rateBps, spreadBps) {
+            document.getElementById('slider-rate-shock').value = rateBps;
+            document.getElementById('slider-spread-shock').value = spreadBps;
+            updateSimulator();
+        }
+
+        // 绑定目标证券选择按钮
+        document.querySelectorAll('.sec-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.sec-btn').forEach(b => {
+                    b.classList.remove('border-sky-500', 'bg-sky-500/10');
+                    b.classList.add('border-[#1F2937]', 'bg-[#0B1120]');
+                    b.querySelector('div:first-child').classList.remove('text-sky-400');
+                    b.querySelector('div:first-child').classList.add('text-white');
+                });
+                this.classList.remove('border-[#1F2937]', 'bg-[#0B1120]');
+                this.classList.add('border-sky-500', 'bg-sky-500/10');
+                this.querySelector('div:first-child').classList.remove('text-white');
+                this.querySelector('div:first-child').classList.add('text-sky-400');
+                currentSimSec = this.dataset.sec;
+                updateSimulator();
+            });
+        });
+
+        document.getElementById('slider-rate-shock').addEventListener('input', updateSimulator);
+        document.getElementById('slider-spread-shock').addEventListener('input', updateSimulator);
+
+        // ==========================================
+        // 4. 标签页切换控制（确保图表自适应）
+        // ==========================================
+        const tabInitialized = { overview: false, coupon: false, prepayment: false, simulator: false };
+
+        function switchTab(tabId) {
+            // 按钮高亮
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.classList.add('active', 'border-sky-400', 'text-sky-400');
+                    btn.classList.remove('border-transparent', 'text-slate-400');
+                } else {
+                    btn.classList.remove('active', 'border-sky-400', 'text-sky-400');
+                    btn.classList.add('border-transparent', 'text-slate-400');
+                }
+            });
+
+            // 面板显隐
+            document.querySelectorAll('.tab-panel').forEach(panel => {
+                panel.classList.remove('active');
+            });
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+
+            // 延迟初始化或触发 resize，防止隐藏状态下 Chart.js 尺寸异常
+            requestAnimationFrame(() => {
+                if (!tabInitialized[tabId]) {
+                    if (tabId === 'overview') initTab1Charts();
+                    if (tabId === 'coupon') initTab2Charts();
+                    if (tabId === 'prepayment') initTab3Charts();
+                    if (tabId === 'simulator') initTab4Charts();
+                    tabInitialized[tabId] = true;
+                } else {
+                    Object.values(charts).forEach(c => {
+                        if (c && typeof c.resize === 'function') c.resize();
+                    });
+                }
+            });
+        }
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // 页面加载完成后默认初始化 Tab 1
+        window.addEventListener('DOMContentLoaded', () => {
+            initTab1Charts();
+            tabInitialized.overview = true;
+        });
+    </script>
+</body>
+</html>
